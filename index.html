@@ -145,7 +145,6 @@ function draw(){
     if(t=='owe'&&mine.length&&!f)h+='<h2>Của bạn</h2><div class="list">'+mine.map(row).join('')+'</div>';
     const G=L.filter(p=>f||!mine.includes(p));
     for(const k of['f','g']){const x=G.filter(p=>p.k==k);if(x.length)h+=`<h2>${NAME[k]}, ${C(k)}</h2><div class="list">${x.map(row).join('')}</div>`}
-    if(t=='owe'&&!f&&P.some(p=>due(p)>0))h+=`<button class="btn s nh" data-nhac>${I('send')}Gửi tin nhắc vào nhóm Zalo</button>`;
     if(!L.length)h+=`<div class="list" style="margin-top:16px"><p class="none">${f?'Không thấy tên này ở mục '+(t=='owe'?'Cần đóng. Xem thử mục Đã đóng.':'Đã đóng. Xem thử mục Cần đóng.'):t=='owe'?'Mọi người đã đóng đủ. Cảm ơn cả nhóm!':'Chưa có ai đóng đủ.'}</p></div>`;
   }
   $('out').innerHTML=h;
@@ -166,7 +165,7 @@ function today(){
 const GL=L=>L.map(([p,x])=>p.name+(x[1]>1?' ('+x[1]+' người)':'')).join(', ');
 // ---- Gửi vào nhóm Zalo: mở bảng chia sẻ của máy; nếu máy không cho thì chép tin rồi mở nhóm.
 const ztext=w=>{const L=inDay(),g=L.reduce((a,x)=>a+x[1][1],0),F=D.co;return'🏸 Cầu lông '+dlab().toLowerCase()+'\n'+(w?w.name+(w.k=='f'?' (cố định) đi đánh hôm nay.':' (giao lưu) đăng ký '+w.n+' người.')+'\n':'')+'Tổng: '+(g+F.length)+' người đi đánh\n'+(F.length?'Cố định ('+F.length+'): '+F.join(', ')+'\n':'')+(g?'Giao lưu ('+g+'): '+GL(L)+'\n':'')+'Đăng ký: '+(window.TRANG||D.back)};
-const nhac=()=>{const P=D.months[m].people.filter(p=>due(p)>0),W=D.months[m].people.filter(p=>owes(p)&&due(p)<=0);return'🏸 Nhắc đóng tiền cầu lông '+mon(m).toLowerCase()+'\n'+(P.length?'Còn '+P.length+' người, tổng '+vnd(P.reduce((a,p)=>a+due(p),0))+':\n'+P.map((p,i)=>(i+1)+'. '+p.name+': '+vnd(due(p))+(p.k=='f'?' (cố định)':'')).join('\n')+'\n':'')+(W.length?'Đã báo chuyển, chờ xác nhận: '+W.map(p=>p.name).join(', ')+'\n':'')+'Chuyển xong nhớ bấm “Tôi đã chuyển tiền” trong link nhé:\n'+(window.TRANG||D.back)};
+const zpaid=p=>'✅ '+p.name+' ('+kind(p).toLowerCase()+') đã chuyển '+vnd(p.cho)+' tiền cầu lông '+mon(m).toLowerCase()+'.\nNhờ người giữ quỹ kiểm tra và xác nhận giúp.\n'+(window.TRANG||D.back);
 async function zalo(w,tx){
   const x=tx||ztext(w);
   if(matchMedia('(pointer:coarse)').matches&&navigator.share){try{await navigator.share({text:x});return}catch(e){if(e.name=='AbortError')return}}
@@ -239,7 +238,7 @@ function card(p,nd){
 function open(p){
   cur=p;const B=D.bank||{},nd=memo(p);let h=`<div class="sh"><div class="top"><div><h3 id="dn">${esc(p.name)}</h3><small>${kind(p)}, ${mon(m).toLowerCase()}</small></div><button class="x" data-x aria-label="Đóng">×</button></div>`;
   if(p.k=='g')h+='<div class="days">'+p.days.map(([d,n,q])=>`<span class="${n>q?q?'hf':'bad':'ok'}" role="img" aria-label="Ngày ${d}, ${n} người, ${n>q?q?'đã đóng '+q:'chưa đóng':'đã đóng'}">${d}/${+m.slice(5)}${n>1?' · '+n+' người':''}${q&&n>q?', đã đóng '+q:''}</span>`).join('')+'</div><p class="lg"><span class="bad">Đỏ: chưa đóng</span><span class="ok">Xanh: đã đóng</span></p>';
-  if(owes(p)&&p.cho)h+=`<p class="wb">${I('clock')}<span>Đã báo chuyển ${vnd(p.cho)}. Đang chờ người giữ quỹ xác nhận${due(p)>0?', còn '+vnd(due(p))+' chưa chuyển.':', không cần chuyển lại.'}</span></p>`;
+  if(owes(p)&&p.cho)h+=`<p class="wb">${I('clock')}<span>Đã báo chuyển ${vnd(p.cho)}. Đang chờ người giữ quỹ xác nhận${due(p)>0?', còn '+vnd(due(p))+' chưa chuyển.':', không cần chuyển lại.'}</span></p><button class="btn${due(p)>0?' s':''}" data-zp style="margin-bottom:14px">${I('send')}Báo vào nhóm Zalo</button>`;
   if(due(p)>0){
     const paid=`<button class="btn s" data-paid id="pd">${I('ok')}Tôi đã chuyển tiền</button><p class="er" id="er" role="alert" style="margin:8px 0 0"></p><p class="how" style="margin:8px 0 0">Chuyển xong thì bấm nút này để người giữ quỹ xác nhận.</p>`;
     h+=`<p class="nd">Cần chuyển<b>${vnd(due(p))}</b></p>`;
@@ -264,11 +263,11 @@ async function keep(){
   try{const b=atob(src.split(',')[1]),f=new File([Uint8Array.from(b,c=>c.charCodeAt(0))],name,{type:'image/png'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name=='AbortError')return}
   const a=document.createElement('a');a.href=src;a.download=name;document.body.append(a);a.click();a.remove();
 }
-$('d').addEventListener('click',e=>{if(e.target==$('d'))return $('d').close();const l=e.target.closest('a[data-a]');if(l){app=l.dataset.a;try{localStorage.setItem('quyApp',app)}catch(x){}if(!fills(app))quiet(D.bank.acc);hot();setTimeout(()=>{if($('bk'))$('bk').innerHTML=banks(cur)},400);return}const b=e.target.closest('button');if(!b)return;if('x'in b.dataset)$('d').close();if('paid'in b.dataset){if(b.dataset.sure)bao(cur,b);else{hot();b.dataset.sure=1;b.textContent='Bấm lần nữa để báo đã chuyển '+vnd(due(cur))}}if('b'in b.dataset)$('bk').innerHTML=banks(cur,1);if(b.dataset.c)copy(b);if('s'in b.dataset){keep();hot()}});
+$('d').addEventListener('click',e=>{if(e.target==$('d'))return $('d').close();const l=e.target.closest('a[data-a]');if(l){app=l.dataset.a;try{localStorage.setItem('quyApp',app)}catch(x){}if(!fills(app))quiet(D.bank.acc);hot();setTimeout(()=>{if($('bk'))$('bk').innerHTML=banks(cur)},400);return}const b=e.target.closest('button');if(!b)return;if('x'in b.dataset)$('d').close();if('zp'in b.dataset)return zalo(null,zpaid(cur));if('paid'in b.dataset){if(b.dataset.sure)bao(cur,b);else{hot();b.dataset.sure=1;b.textContent='Bấm lần nữa để báo đã chuyển '+vnd(due(cur))}}if('b'in b.dataset)$('bk').innerHTML=banks(cur,1);if(b.dataset.c)copy(b);if('s'in b.dataset){keep();hot()}});
 $('d').addEventListener('change',e=>{if(e.target.id=='me'){me=e.target.checked?cur.k+cur.name:'';try{localStorage.setItem('quyMe',me)}catch(x){}draw()}});
 $('tabs').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.t;if(v){t=v;note='';last=null;$('q').value='';draw();scrollTo(0,0)}});
 $('m').addEventListener('change',e=>{m=e.target.value;draw()});$('q').addEventListener('input',draw);
-$('out').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('nhac'in b.dataset)zalo(null,nhac());else if(b.dataset.g){grp=b.dataset.g;draw()}else if(b.dataset.m){m=b.dataset.m;draw();scrollTo(0,0)}else if(b.dataset.i)open(D.months[m].people[b.dataset.i])});
+$('out').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.g){grp=b.dataset.g;draw()}else if(b.dataset.m){m=b.dataset.m;draw();scrollTo(0,0)}else if(b.dataset.i)open(D.months[m].people[b.dataset.i])});
 let at=0;const load=()=>{at=Date.now();google.script.run.withSuccessHandler(r=>{D=JSON.parse(r);draw()}).withFailureHandler(()=>{if(!D){$('sum').textContent='Chưa tải được dữ liệu.';$('out').innerHTML='<div class="list" style="margin-top:44px"><p class="none">Kiểm tra mạng rồi mở lại trang.</p></div>'}}).apiView()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-at>15000)load()});load();
 }
